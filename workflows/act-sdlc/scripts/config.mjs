@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// act-sdlc lives outside every app repo, in two places per developer:
+// act-sdlc keeps settings in your profile and work artifacts in the current repo:
 //   profile    ~/.config/act-sdlc/   config.json (settings) and .env (API keys)
-//   workspace  ~/.act/               OpenSpec drafts, RFC exports, translations ($ACT_HOME to move it)
-// The shared copy of each spec is the RFC document on the Linear issue, published by /to-spec.
+//   workspace  <git-root>/.act-sdlc/ OpenSpec drafts, RFCs, plans, review findings ($ACT_HOME to move it)
+// Linear is read-only input. The local RFC under .act-sdlc/rfc/ is the source of truth.
 //
 // Settings: env var > ~/.config/act-sdlc/config.json > default. CLI flags of each script win over all.
 //
@@ -10,7 +10,7 @@
 //   node config.mjs get <key>
 //   node config.mjs set <key> <value>
 //   node config.mjs unset <key>
-//   node config.mjs init          create the workspace (~/.act/ with openspec/)
+//   node config.mjs init          create <git-root>/.act-sdlc/ with openspec/
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
@@ -73,13 +73,13 @@ export const SCHEMA = {
     type: "boolean",
     default: true,
     env: "SDLC_PLAN_AUTO_SPLIT",
-    description: "/plan creates decision and work sub-issues in Linear when an issue is too large",
+    description: "/plan writes decision and work subtasks under .act-sdlc/plans/<KEY>/ when an issue is too large",
   },
   "rfc.publish": {
     type: "boolean",
-    default: true,
+    default: false,
     env: "SDLC_RFC_PUBLISH",
-    description: "/to-spec writes the RFC document and a notification comment to the Linear issue",
+    description: "Legacy flag; Linear writes are disabled. RFCs stay under .act-sdlc/rfc/",
   },
 };
 
@@ -87,8 +87,20 @@ export function profileDir() {
   return join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "act-sdlc");
 }
 
+export function findGitRoot(start = process.cwd()) {
+  let dir = start;
+  while (true) {
+    if (existsSync(join(dir, ".git"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
 export function workspaceDir() {
-  return process.env.ACT_HOME || join(homedir(), ".act");
+  if (process.env.ACT_HOME) return process.env.ACT_HOME;
+  const root = findGitRoot();
+  return join(root || process.cwd(), ".act-sdlc");
 }
 
 const configFile = () => join(profileDir(), "config.json");
@@ -182,13 +194,36 @@ rules:
     - 'Start each task with the repository it changes in square brackets, for example "[archix_cms_backend]", because one RFC can span several repositories.'
 `;
 
-// Create ~/.act/ with an OpenSpec store inside. Never overwrites.
+async function ensureGitignore(repoRoot) {
+  if (!repoRoot) return null;
+  const file = join(repoRoot, ".gitignore");
+  const entry = ".act-sdlc/";
+  if (existsSync(file)) {
+    const text = readFileSync(file, "utf8");
+    const lines = text.split(/\r?\n/);
+    if (lines.some((l) => l.trim() === entry || l.trim() === ".act-sdlc")) return null;
+    const needsNewline = text.length > 0 && !text.endsWith("\n");
+    await appendFile(file, `${needsNewline ? "\n" : ""}${entry}\n`);
+    return file;
+  }
+  await writeFile(file, `${entry}\n`);
+  return file;
+}
+
+// Create <git-root>/.act-sdlc/ with an OpenSpec store inside. Never overwrites.
 export async function initWorkspace() {
   const dir = workspaceDir();
   const created = [];
   if (!existsSync(dir)) {
     await mkdir(dir, { recursive: true });
     created.push(`${dir}/`);
+  }
+  for (const sub of ["plans", "review", "rfc", "issues"]) {
+    const path = join(dir, sub);
+    if (!existsSync(path)) {
+      await mkdir(path, { recursive: true });
+      created.push(`${path}/`);
+    }
   }
   const openspecDir = join(dir, "openspec");
   if (!existsSync(openspecDir)) {
@@ -198,6 +233,9 @@ export async function initWorkspace() {
     await appendFile(join(openspecDir, "config.yaml"), OPENSPEC_RULES);
     created.push(`${openspecDir}/`);
   }
+  const gitRoot = findGitRoot();
+  const gitignore = await ensureGitignore(gitRoot);
+  if (gitignore) created.push(`${gitignore} (+ .act-sdlc/)`);
   return { dir, created };
 }
 
@@ -213,7 +251,7 @@ async function main() {
   const { positionals } = parseArgs({ allowPositionals: true, strict: false });
   const [command = "show", key, rawValue] = positionals;
   if (process.argv.some((a) => a === "--project" || a === "--local")) {
-    throw new Error("--project and --local were removed: settings now live only in your profile, and app repos stay untouched.");
+    throw new Error("--project and --local were removed: settings live in your profile; the workspace is <git-root>/.act-sdlc/.");
   }
   const checkKey = () => {
     if (!(key in SCHEMA)) throw new Error(`unknown key "${key}". Known keys: ${Object.keys(SCHEMA).join(", ")}`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs a pinned OpenSpec CLI against the developer's workspace (~/.act/openspec/), so every
+// Runs a pinned OpenSpec CLI against the repo workspace (.act-sdlc/openspec/), so every
 // developer gets the same version without a global install. OpenSpec finds openspec/ by walking
 // up from its working directory, so commands run with cwd = the workspace.
 //

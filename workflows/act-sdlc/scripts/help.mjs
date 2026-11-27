@@ -19,19 +19,18 @@ const pluginRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const GROUPS = [
   ["Day to day", ["plan", "to-spec", "start", "verify", "status", "review"]],
   ["Reading", ["open", "translate-issue"]],
-  ["Setup", ["init", "setup", "config", "help"]],
+  ["Setup", ["init", "config", "help"]],
 ];
 const SUMMARY = {
-  plan: "Triage an issue; split big ones into sub-issues",
-  "to-spec": "Write the issue's RFC and post it to Linear",
+  plan: "Triage an issue; split big ones into local subtasks",
+  "to-spec": "Write the issue's RFC under .act-sdlc/rfc/",
   start: "Build the next RFC task in this repo",
   verify: "Check finished work: tests, design, security",
   status: "Where an issue stands, and what's next",
   review: "Review a pull request (link, #n, or issue)",
   open: "Open the RFC in your language",
   "translate-issue": "Translate a Linear issue",
-  init: "Create your workspace ~/.act/ (once)",
-  setup: "Add or check your translation API key",
+  init: "Create .act-sdlc/ and set up the translation API key",
   config: "Show or change your settings",
   help: "This overview, or help for one command",
 };
@@ -80,7 +79,7 @@ function overview(all) {
       lines.push(`  ${`/act-sdlc:${n}`.padEnd(width)} ${summary}`);
     }
   }
-  lines.push("", "Typical flow: plan → to-spec → (approve in Linear) → start → verify → release");
+  lines.push("", "Typical flow: init → plan → to-spec → start → verify → release");
   return lines;
 }
 
@@ -98,7 +97,7 @@ function setup() {
   loadEnv();
   const provider = PROVIDERS[v["translate.provider"]];
   const hasKey = provider && Boolean(process.env[provider.keyEnv]);
-  lines.push(`  ${hasKey ? "✓" : "✗"} API key     ${provider?.keyEnv ?? "?"} (${v["translate.provider"]})${hasKey ? "" : "  → run /act-sdlc:setup (only needed for translation)"}`);
+  lines.push(`  ${hasKey ? "✓" : "✗"} API key     ${provider?.keyEnv ?? "?"} (${v["translate.provider"]})${hasKey ? "" : "  → run /act-sdlc:init (translation key; optional)"}`);
   lines.push(`    language ${v["translate.language"]} · publish RFCs ${v["rfc.publish"] ? "on" : "off"} · auto-split ${v["plan.autoSplit"] ? "on" : "off"} · auto-translate ${v["translate.auto"] ? "on" : "off"}${v["start.skills"] ? ` · start skills: ${v["start.skills"]}` : ""}`);
   return lines;
 }

@@ -3,7 +3,7 @@
 // Usage: node translate.mjs [--in <src.md>] [--out <dst.md>] [--lang id] [--provider gemini] [--model <id>] [--force]
 //        node translate.mjs --list-languages
 // Without --in, the source Markdown is read from stdin. Without --out, the output goes to
-// ~/.act/issues/<key>.<lang>.md (the workspace), using `key:` from the source frontmatter.
+// .act-sdlc/issues/<key>.<lang>.md (the workspace), using `key:` from the source frontmatter.
 // Language, provider, and model fall back to the layered config (see config.mjs).
 
 import { createHash } from "node:crypto";
@@ -90,7 +90,7 @@ if (!values.force && existsSync(out)) {
 }
 
 const key = process.env[provider.keyEnv];
-if (!key) fail(`${provider.keyEnv} is not set. Run /act-sdlc:setup.`);
+if (!key) fail(`${provider.keyEnv} is not set. Run /act-sdlc:init.`);
 
 const translated = await provider.translate({ key, model, system: systemPrompt(language.name), text: body }).catch((err) => fail(err.message));
 if (!translated?.trim()) fail(`${providerName}/${model} returned an empty translation.`);

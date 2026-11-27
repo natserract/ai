@@ -1,8 +1,8 @@
 {
   "name": "act-sdlc",
   "displayName": "ACT SDLC Workflows",
-  "version": "0.3.0",
-  "description": "Actual's development workflow for Claude Code: Linear issues, translation, and (soon) spec, ticket, and triage commands.",
+  "version": "0.4.0",
+  "description": "Actual's development workflow for Claude Code: read Linear issues, keep RFCs/plans under .act-sdlc/, translate, build, and verify locally.",
   "author": {
     "name": "Actual",
     "email": "alf@actu-al.co"

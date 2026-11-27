@@ -23,8 +23,7 @@ claude plugin install act-sdlc@actual
 **2. अपनी मशीन सेटअप करें** (सिर्फ एक बार), Claude Code के अंदर:
 
 ```
-/act-sdlc:init      # आपका वर्कस्पेस ~/.act/ बनाता है
-/act-sdlc:setup     # आपकी ट्रांसलेशन API की (key) जोड़ता है (वैकल्पिक)
+/act-sdlc:init      # .act-sdlc/ बनाता है और ट्रांसलेशन API key सेट करता है
 ```
 
 **3. किसी इश्यू पर काम करें,** उदाहरण के लिए ACT-95:
@@ -64,8 +63,7 @@ claude plugin install act-sdlc@actual
 
 | कमांड | इसका उपयोग करें |
 | :- | :- |
-| `/act-sdlc:init` | अपना वर्कस्पेस `~/.act/` बनाने के लिए (प्रति मशीन एक बार) |
-| `/act-sdlc:setup` | अपनी ट्रांसलेशन API की (key) जोड़ने या चेक करने के लिए |
+| `/act-sdlc:init` | इस repo में `.act-sdlc/` बनाने और ट्रांसलेशन API key सेट करने के लिए |
 | `/act-sdlc:config` | अपनी सेटिंग्स देखने या बदलने के लिए |
 | `/act-sdlc:help` | सभी कमांड देखने, अपना सेटअप जांचने, और जिस रिपॉज़िटरी में आप हैं उसके लिए सुझाव पाने के लिए। `/act-sdlc:help start` एक कमांड को समझाता है |
 
@@ -102,10 +100,10 @@ claude plugin install act-sdlc@actual
 
 | कहां | act-sdlc यह कर सकता है | यह कभी नहीं करता |
 | :- | :- | :- |
-| **Linear** | RFC और एक कमेंट पोस्ट करना (`/to-spec`); लेबल्स जोड़ना और सब-इश्यू बनाना (`/plan`); टास्क पर टिक लगाना (`/start`); RFC में verify रिज़ल्ट रिकॉर्ड करना (`/verify`); आपके द्वारा चुने गए इश्यू बनाना (`/review`) | किसी इश्यू का स्टेटस, असाइनी (assignee), टाइटल या डिस्क्रिप्शन बदलना, या लेबल्स हटाना |
+| **Linear** | सोर्स इश्यू पढ़ना (read-only) | इश्यू, लेबल, डॉक्यूमेंट, कमेंट, या स्टेटस बनाना/बदलना |
 | **GitHub** | PR पर कमेंट रिव्यू पोस्ट करना, जब आप चाहें (`/review`) | अप्रूव (Approve) करना या बदलावों की मांग (request changes) करना |
 | **आपका कोड** | बनाते समय (build) फाइल्स एडिट करना (`/start`) और टेस्ट्स जोड़ना (`/verify`) | ब्रांच बनाना या स्विच करना, कमिट (commit) या पुश (push) करना। Git आपका काम है |
-| **आपकी मशीन** | ड्राफ्ट्स और ट्रांसलेशन्स को `~/.act/` में रखना, और सेटिंग्स को `~/.config/act-sdlc/` में रखना | आपके ऐप रिपॉजिटरी में फाइल्स जोड़ना |
+| **यह repo** | ड्राफ्ट, RFC, प्लान, और findings को `.act-sdlc/` में रखना (init gitignore करता है); सेटिंग्स `~/.config/act-sdlc/` में | Linear पर लिखना |
 
 इश्यू के स्टेटस को बदलना, काम सौंपना, और PR को अप्रूव करना लोगों का काम है।
 
@@ -125,8 +123,8 @@ claude plugin install act-sdlc@actual
 | `translate.provider` | `gemini` | कौन सा AI ट्रांसलेट करता है: `gemini`, `claude`, `openai`, या `openrouter` |
 | `translate.model` | खाली (empty) | एक विशिष्ट मॉडल। `openai` और `openrouter` के लिए आवश्यक |
 | `translate.auto` | `false` | जब आप Linear इश्यू का लिंक पेस्ट करें तो अपने आप ट्रांसलेट करें |
-| `rfc.publish` | `true` | Linear में RFC पोस्ट करें |
-| `plan.autoSplit` | `true` | बड़े इश्यू को अपने आप सब-इश्यू में बांट दें |
+| `rfc.publish` | `false` | Legacy; Linear लिखना बंद है। RFC `.act-sdlc/rfc/` में रहता है |
+| `plan.autoSplit` | `true` | बड़े इश्यू को `.act-sdlc/plans/` में लोकल सबटास्क में बांटें |
 | `phases.lightLabels` | `Small Size` | छोटे इश्यू के लेबल्स जिन्हें छोटा RFC मिलता है |
 | `phases.callGraph` | `true` | हर पूरे RFC में एक Call Graph अनिवार्य करें |
 | `start.skills` | खाली (empty) | हर टास्क के लिए चलाए जाने वाले अतिरिक्त स्किल्स, उदा. `code-review` |

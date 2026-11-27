@@ -1,22 +1,20 @@
 #!/usr/bin/env node
 // The 7 SDLC phases as data, and where an issue currently stands.
 //
-// Evidence: the Linear issue and its "RFC: …" document (read only, passed in as JSON because
-// scripts can't call MCP), plus the developer's local draft in ~/.act/openspec/. Linear is the
-// shared source of truth: people paste the RFC there, tick its tasks, and move the status.
-// An issue is in the first phase whose exit gate isn't met. A gate is true, false, or null;
-// null never blocks, and its gate's `nullNote` says why.
+// Evidence: the local RFC at .act-sdlc/rfc/<KEY>.md (source of truth), optional local plan
+// children under .act-sdlc/plans/<KEY>/, the local OpenSpec draft, and optional Linear metadata
+// (read only, passed in as JSON because scripts can't call MCP). An issue is in the first phase
+// whose exit gate isn't met. A gate is true, false, or null; null never blocks.
 //
 //   node phases.mjs status <KEY> [--linear-json <file|->] [--json]
 //   node phases.mjs status                          one line per local draft
 //   node phases.mjs change-id <KEY> <title|branch>  the OpenSpec change id for an issue
 //
 // --linear-json shape: { status, labels, description, title, gitBranchName,
-//                        rfc: { title, content, url } | null,
+//                        rfc: { title, content, url } | null,   // optional seed; local RFC wins
 //                        plan: { title, url } | null,
 //                        children: [{ key, title, status, labels, blockedBy: [KEY] }] }
-// An issue that /plan split into sub-issues is an umbrella: it doesn't go through the phases
-// itself; its sub-issues do, and it's done when they all are.
+// Local plan children (from .act-sdlc/plans/<KEY>/) take precedence for umbrella detection.
 
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadConfig, workspaceDir } from "./config.mjs";
 import { runOpenspec } from "./openspec.mjs";
-import { findChange, parseRfc } from "./rfc.mjs";
+import { findChange, parseRfc, rfcPath } from "./rfc.mjs";
 
 const RELEASED = "Done/Released";
 const APPROVED = ["In Progress", "Ready to be Released", RELEASED];
@@ -66,7 +64,7 @@ export const PHASES = [
     roles: "System Architect, UX/UI Designer",
     linearStatuses: ["RFC"],
     gates: [
-      { label: "RFC document on the Linear issue", check: (c) => Boolean(c.rfc) },
+      { label: "Local RFC at .act-sdlc/rfc/<KEY>.md", check: (c) => Boolean(c.rfc) },
       {
         label: (c) =>
           !c.callGraph ? "Call Graph (not required)"
@@ -75,13 +73,19 @@ export const PHASES = [
         check: (c) => !c.callGraph || c.light || Boolean(c.rfc?.callGraph),
       },
       { label: "RFC has a task checklist", check: (c) => (c.rfc?.tasks.total ?? 0) > 0 },
-      { label: `RFC approved (Linear moved to ${APPROVED[0]} or later)`, check: (c) => APPROVED.includes(c.linear?.status) },
+      {
+        label: `RFC approved (Linear ${APPROVED[0]}+ when available, else local RFC present)`,
+        check: (c) => (c.linear?.status != null ? APPROVED.includes(c.linear.status) : Boolean(c.rfc)),
+      },
     ],
     next: (c) => {
-      if (!c.rfc && c.draft) return `Publish the draft: /act-sdlc:to-spec ${c.key} (creates the RFC document on the issue), or paste ~/.act/rfc/${c.key}.md by hand.`;
+      if (!c.rfc && c.draft) return `Export the draft: /act-sdlc:to-spec ${c.key} (writes .act-sdlc/rfc/${c.key}.md).`;
       if (!c.rfc) return `/act-sdlc:to-spec ${c.key}`;
-      if (!(c.rfc.tasks.total > 0) || (c.callGraph && !c.light && !c.rfc.callGraph)) return `Complete the RFC: /act-sdlc:to-spec ${c.key}, then paste the new version into the Linear document.`;
-      return `Review the RFC in Linear; when it's approved, move ${c.key} to ${APPROVED[0]}.`;
+      if (!(c.rfc.tasks.total > 0) || (c.callGraph && !c.light && !c.rfc.callGraph)) return `Complete the RFC: /act-sdlc:to-spec ${c.key}.`;
+      if (c.linear?.status != null && !APPROVED.includes(c.linear.status)) {
+        return `Review .act-sdlc/rfc/${c.key}.md; when approved, move ${c.key} to ${APPROVED[0]} in Linear (optional; act-sdlc never writes Linear).`;
+      }
+      return `RFC is ready locally. Run /act-sdlc:start ${c.key}.`;
     },
   },
   {
@@ -89,7 +93,7 @@ export const PHASES = [
     name: "Development",
     roles: "Front-end Developer, Back-end Developer",
     linearStatuses: ["In Progress"],
-    gates: [{ label: "All RFC tasks ticked in Linear", check: (c) => c.rfc?.tasks.total > 0 && c.rfc.tasks.done === c.rfc.tasks.total }],
+    gates: [{ label: "All RFC tasks ticked in local RFC", check: (c) => c.rfc?.tasks.total > 0 && c.rfc.tasks.done === c.rfc.tasks.total }],
     next: (c) => `/act-sdlc:start ${c.key} in each repo with open tasks (${c.rfc?.tasks.done ?? 0}/${c.rfc?.tasks.total ?? 0} done).`,
   },
   {
@@ -133,7 +137,7 @@ export const PHASES = [
     roles: "Users, Testers, Support Managers",
     linearStatuses: [RELEASED],
     gates: [],
-    next: (c) => `Released. Bugs found in production go back to Planning as new issues that link ${c.key}'s RFC.`,
+    next: (c) => `Released. Bugs found in production go back to Planning (local review findings under .act-sdlc/review/).`,
   },
 ];
 
@@ -148,6 +152,62 @@ export function changeId(key, titleOrBranch) {
   const base = slug(tail);
   const k = slug(key);
   return base.startsWith(`${k}-`) || base === k ? base : `${k}-${base}`.replace(/-+$/, "");
+}
+
+function parseFrontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---/);
+  if (!m) return { meta: {}, body: text };
+  const meta = {};
+  for (const line of m[1].split("\n")) {
+    const kv = line.match(/^(\w+):\s*(.*)$/);
+    if (!kv) continue;
+    let value = kv[2].trim();
+    if (value.startsWith("[") && value.endsWith("]")) {
+      value = value
+        .slice(1, -1)
+        .split(",")
+        .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+        .filter(Boolean);
+    } else {
+      value = value.replace(/^["']|["']$/g, "");
+    }
+    meta[kv[1]] = value;
+  }
+  return { meta, body: text.slice(m[0].length).trim() };
+}
+
+function readLocalPlanChildren(key) {
+  const dir = join(workspaceDir(), "plans", key.toUpperCase());
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => {
+      const { meta } = parseFrontmatter(readFileSync(join(dir, f), "utf8"));
+      const id = meta.id || f.replace(/\.md$/, "");
+      const blockedBy = Array.isArray(meta.blockedBy) ? meta.blockedBy : meta.blockedBy ? [meta.blockedBy] : [];
+      const labels = Array.isArray(meta.labels) ? meta.labels : meta.labels ? [meta.labels] : [];
+      return {
+        key: id,
+        title: meta.title || id,
+        status: meta.status || "open",
+        labels,
+        blockedBy,
+        kind: meta.kind === "decision" || labels.includes("RFC") ? "decision" : "work",
+      };
+    });
+}
+
+function readLocalPlan(key) {
+  const file = join(workspaceDir(), "plans", `${key.toUpperCase()}.md`);
+  if (!existsSync(file)) return null;
+  return { title: `Plan: ${key.toUpperCase()}`, path: file, url: null };
+}
+
+function readLocalRfc(key) {
+  const file = rfcPath(key.toUpperCase());
+  if (!existsSync(file)) return null;
+  const content = readFileSync(file, "utf8");
+  return { ...parseRfc(content), title: `RFC: ${key.toUpperCase()}`, url: null, path: file };
 }
 
 async function readDraft(key) {
@@ -169,21 +229,27 @@ async function readDraft(key) {
 }
 
 export async function collectContext({ key, linear = null, lightLabels = [], callGraph = true }) {
+  const k = key.toUpperCase();
   const labels = (linear?.labels ?? []).map((l) => (typeof l === "string" ? l : l.name));
+  const localRfc = readLocalRfc(k);
+  const linearRfc = linear?.rfc?.content ? { ...parseRfc(linear.rfc.content), title: linear.rfc.title, url: linear.rfc.url } : null;
+  const localChildren = readLocalPlanChildren(k);
+  const children = localChildren.length ? localChildren : linear?.children ?? [];
+  const plan = readLocalPlan(k) ?? linear?.plan ?? null;
   return {
-    key: key.toUpperCase(),
-    linear,
-    rfc: linear?.rfc?.content ? { ...parseRfc(linear.rfc.content), title: linear.rfc.title, url: linear.rfc.url } : null,
-    draft: await readDraft(key),
+    key: k,
+    linear: linear ? { ...linear, children, plan } : children.length || plan ? { status: null, labels: [], children, plan } : null,
+    rfc: localRfc ?? linearRfc,
+    draft: await readDraft(k),
     light: labels.some((l) => lightLabels.includes(l)),
     callGraph,
   };
 }
 
-const CLOSED = [RELEASED, "Canceled", "Duplicate"];
+const CLOSED = [RELEASED, "Canceled", "Duplicate", "closed", "done"];
 
-// An umbrella issue's progress is its sub-issues'. The next one to pick up is the first open
-// sub-issue whose blockers are all closed.
+// An umbrella issue's progress is its subtasks'. The next one to pick up is the first open
+// subtask whose blockers are all closed.
 export function evaluateUmbrella(ctx) {
   const children = ctx.linear.children;
   const closed = new Set(children.filter((c) => CLOSED.includes(c.status)).map((c) => c.key));
@@ -198,14 +264,14 @@ export function evaluateUmbrella(ctx) {
     children: children.map((c) => ({
       ...c,
       state: closed.has(c.key) ? "closed" : ready.includes(c) ? "ready" : "blocked",
-      kind: (c.labels ?? []).map((l) => (typeof l === "string" ? l : l.name)).includes("RFC") ? "decision" : "work",
+      kind: c.kind ?? ((c.labels ?? []).map((l) => (typeof l === "string" ? l : l.name)).includes("RFC") ? "decision" : "work"),
     })),
     linearStatus: ctx.linear.status ?? null,
     next: open.length === 0
-      ? `All sub-issues are closed. Move ${ctx.key} to ${RELEASED} in Linear.`
+      ? `All local subtasks are closed for ${ctx.key}.`
       : next
-        ? `/act-sdlc:status ${next.key} (${next.title}), then /act-sdlc:to-spec ${next.key} if it has no RFC yet.`
-        : "Every open sub-issue is blocked by another open one. Check the blocking order in the Plan.",
+        ? `Next local subtask: ${next.key} (${next.title}). Run /act-sdlc:to-spec ${ctx.key} for that slice if it has no RFC yet.`
+        : "Every open subtask is blocked by another open one. Check the blocking order in .act-sdlc/plans/.",
   };
 }
 
@@ -251,12 +317,12 @@ function renderUmbrella(r) {
   const mark = { closed: "✓", ready: "▶", blocked: "·" };
   const done = r.children.filter((c) => c.state === "closed").length;
   const lines = [
-    `${r.key}  (split into ${r.children.length} sub-issues${r.plan ? ` · ${r.plan.title}` : ""})`,
+    `${r.key}  (split into ${r.children.length} local subtasks${r.plan ? ` · ${r.plan.title}` : ""})`,
     "",
-    `Sub-issues: ${done}/${r.children.length} closed`,
+    `Subtasks: ${done}/${r.children.length} closed`,
     ...r.children.map((c) => {
       const blockers = (c.blockedBy ?? []).filter((b) => r.children.some((x) => x.key === b && x.state !== "closed"));
-      return `  ${mark[c.state]} ${c.key.padEnd(9)} ${(c.kind === "decision" ? "[decision] " : "") + c.title}  · ${c.status}${blockers.length ? `  (blocked by ${blockers.join(", ")})` : ""}`;
+      return `  ${mark[c.state]} ${String(c.key).padEnd(16)} ${(c.kind === "decision" ? "[decision] " : "") + c.title}  · ${c.status}${blockers.length ? `  (blocked by ${blockers.join(", ")})` : ""}`;
     }),
     "",
     `Next: ${r.next}`,
@@ -267,7 +333,7 @@ function renderUmbrella(r) {
 function render(r) {
   if (r.umbrella) return renderUmbrella(r);
   const mark = { done: "✓", current: "▶", todo: "·", untracked: "○" };
-  const where = [r.rfc ? `RFC in Linear: ${r.rfc.title}` : "no RFC in Linear", r.draft ? `draft: ${r.draft.id}` : null].filter(Boolean).join(" · ");
+  const where = [r.rfc ? `local RFC: ${r.rfc.title}` : "no local RFC", r.draft ? `draft: ${r.draft.id}` : null].filter(Boolean).join(" · ");
   const lines = [
     `${r.key}  (${where})${r.light ? "  [light path]" : ""}`,
     r.phases.map((p) => `${mark[p.state]} ${p.name}`).join("  →  "),
@@ -285,7 +351,7 @@ function render(r) {
   if (r.linearStatus) {
     lines.push("", `Linear status: ${r.linearStatus}${r.statusMismatch ? `  ⚠ expected ${r.expectedLinearStatuses.join(" or ")} for this phase` : ""}`);
   } else {
-    lines.push("", `Expected Linear status: ${r.expectedLinearStatuses.join(" or ")}`);
+    lines.push("", `Linear status: (not provided; optional read-only input)`);
   }
   lines.push(`Next: ${r.next}`);
   for (const w of r.warnings) lines.push(`warning: ${w}`);
@@ -324,12 +390,12 @@ async function main() {
     return;
   }
 
-  // No key: list the local drafts. The phase needs Linear, so it's shown per key.
+  // No key: list the local drafts. Per-key status uses local RFC (+ optional Linear metadata).
   const changes = join(workspaceDir(), "openspec", "changes");
   const ids = existsSync(changes) ? readdirSync(changes, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "archive").map((d) => d.name) : [];
   if (values.json) return console.log(JSON.stringify(ids, null, 2));
   if (!ids.length) return console.log(`No drafts in ${changes}. Start one with /act-sdlc:to-spec <KEY>.`);
-  console.log("Local drafts (run /act-sdlc:status <KEY> for the phase, which needs Linear):");
+  console.log(`Local drafts in ${workspaceDir()} (run /act-sdlc:status <KEY> for the phase):`);
   for (const id of ids) console.log(`  ${(id.match(/^([a-z]+-\d+)/)?.[1] ?? "?").toUpperCase().padEnd(10)} ${id}`);
 }
 

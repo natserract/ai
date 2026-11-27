@@ -23,8 +23,7 @@ claude plugin install act-sdlc@actual
 **2. Siapkan mesin Anda** (sekali), di dalam Claude Code:
 
 ```
-/act-sdlc:init      # membuat ruang kerja Anda ~/.act/
-/act-sdlc:setup     # menambahkan kunci API terjemahan Anda (opsional)
+/act-sdlc:init      # membuat .act-sdlc/ dan menyiapkan kunci API terjemahan
 ```
 
 **3. Kerjakan sebuah issue,** misalnya ACT-95:
@@ -64,8 +63,7 @@ Bingung? Jalankan `/act-sdlc:help` untuk melihat semua perintah dan mengecek set
 
 | Perintah | Digunakan untuk |
 | :- | :- |
-| `/act-sdlc:init` | Membuat ruang kerja Anda `~/.act/` (sekali per mesin) |
-| `/act-sdlc:setup` | Menambahkan atau memeriksa kunci API terjemahan Anda |
+| `/act-sdlc:init` | Membuat `.act-sdlc/` di repo ini dan menyiapkan kunci API terjemahan |
 | `/act-sdlc:config` | Menampilkan atau mengubah pengaturan Anda |
 | `/act-sdlc:help` | Melihat semua perintah, mengecek setup Anda, dan mendapat saran untuk repositori yang sedang dibuka. `/act-sdlc:help start` menjelaskan satu perintah |
 
@@ -102,10 +100,10 @@ Bingung? Jalankan `/act-sdlc:help` untuk melihat semua perintah dan mengecek set
 
 | Di mana | act-sdlc mungkin | act-sdlc tidak pernah |
 | :- | :- | :- |
-| **Linear** | Memposting RFC dan satu komentar (`/to-spec`); menambahkan label dan membuat sub-issue (`/plan`); mencentang tugas (`/start`); mencatat hasil verifikasi di RFC (`/verify`); membuat issue yang Anda pilih (`/review`) | Mengubah status, penerima tugas (assignee), judul, atau deskripsi issue, atau menghapus label |
+| **Linear** | Membaca issue sumber (read-only) | Membuat/mengedit issue, label, dokumen, komentar, atau status |
 | **GitHub** | Memposting ulasan komentar pada PR, saat Anda memilih untuk melakukannya (`/review`) | Menyetujui (Approve) atau meminta perubahan (Request changes) |
 | **Kode Anda** | Mengedit file saat membangun (`/start`) dan menambahkan tes (`/verify`) | Membuat atau berpindah branch, melakukan commit, atau push. Git adalah kendali Anda |
-| **Mesin Anda** | Menyimpan draf dan terjemahan di `~/.act/`, dan pengaturan di `~/.config/act-sdlc/` | Menambahkan file ke repositori aplikasi Anda |
+| **Repo ini** | Menyimpan draf, RFC, plan, dan temuan di `.act-sdlc/` (di-gitignore oleh init); pengaturan di `~/.config/act-sdlc/` | Menulis ke Linear |
 
 Manusia yang memindahkan status issue, menugaskan pekerjaan, dan menyetujui PR.
 
@@ -125,8 +123,8 @@ Pengaturan bersifat personal. Ubah dengan `/act-sdlc:config`:
 | `translate.provider` | `gemini` | AI mana yang menerjemahkan: `gemini`, `claude`, `openai`, atau `openrouter` |
 | `translate.model` | kosong | Model tertentu. Diperlukan untuk `openai` dan `openrouter` |
 | `translate.auto` | `false` | Menerjemahkan otomatis saat Anda menempelkan (paste) tautan issue Linear |
-| `rfc.publish` | `true` | Memposting RFC ke Linear |
-| `plan.autoSplit` | `true` | Memecah issue besar menjadi sub-issue secara otomatis |
+| `rfc.publish` | `false` | Legacy; penulisan ke Linear dinonaktifkan. RFC tetap di `.act-sdlc/rfc/` |
+| `plan.autoSplit` | `true` | Memecah issue besar menjadi subtask lokal di `.act-sdlc/plans/` |
 | `phases.lightLabels` | `Small Size` | Label untuk issue kecil yang mendapatkan RFC singkat |
 | `phases.callGraph` | `true` | Mewajibkan Call Graph di setiap RFC lengkap |
 | `start.skills` | kosong | Kemampuan (skills) tambahan untuk dijalankan di setiap tugas, misalnya `code-review` |

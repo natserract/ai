@@ -22,8 +22,7 @@ claude plugin install act-sdlc@actual
 **2. マシンのセットアップ** (初回のみ)、Claude Code 内で実行します:
 
 ```
-/act-sdlc:init      # ワークスペース ~/.act/ を作成します
-/act-sdlc:setup     # 翻訳用 API キーを追加します (任意)
+/act-sdlc:init      # .act-sdlc/ を作成し、翻訳 API キーも設定します
 ```
 
 **3. Issue に取り組む** (例: ACT-95):
@@ -63,8 +62,7 @@ claude plugin install act-sdlc@actual
 
 | コマンド | 用途 |
 | :- | :- |
-| `/act-sdlc:init` | ワークスペース `~/.act/` を作成します (マシンごとに1回)。 |
-| `/act-sdlc:setup` | 翻訳 API キーを追加または確認します。 |
+| `/act-sdlc:init` | このリポジトリに `.act-sdlc/` を作成し、翻訳 API キーも設定します。 |
 | `/act-sdlc:config` | 設定を表示または変更します。 |
 | `/act-sdlc:help` | すべてのコマンドの一覧表示、セットアップの確認、現在のリポジトリに合わせた次の一手の提案を行います。`/act-sdlc:help start` で1つのコマンドを詳しく説明します。 |
 
@@ -101,10 +99,10 @@ claude plugin install act-sdlc@actual
 
 | 場所 | act-sdlc が行う可能性があること | 決して行わないこと |
 | :- | :- | :- |
-| **Linear** | RFC と1つのコメントの投稿 (`/to-spec`)、ラベルの追加とサブ Issue の作成 (`/plan`)、タスクへのチェック入れ (`/start`)、RFC への verify 結果の記録 (`/verify`)、選択した Issue の作成 (`/review`) | Issue のステータス、担当者、タイトル、説明の変更、またはラベルの削除 |
+| **Linear** | 元の Issue の読み取りのみ | Issue・ラベル・ドキュメント・コメント・ステータスの作成や変更 |
 | **GitHub** | 選択した場合に PR へコメントレビューを投稿 (`/review`) | Approve（承認）または Request Changes（変更要求） |
 | **あなたのコード** | 構築中のファイルの編集 (`/start`) およびテストの追加 (`/verify`) | ブランチの作成・切り替え、コミット、プッシュ。Git の操作はあなたが行います。 |
-| **あなたのマシン** | ドラフトと翻訳を `~/.act/` に、設定を `~/.config/act-sdlc/` に保存します。 | アプリのリポジトリにファイルを追加すること |
+| **このリポジトリ** | ドラフト・RFC・プラン・指摘を `.act-sdlc/` に保存 (init が gitignore)。設定は `~/.config/act-sdlc/` | Linear への書き込み |
 
 Issue ステータスの移動、作業の割り当て、PR の承認は人間が行います。
 
@@ -124,8 +122,8 @@ Issue ステータスの移動、作業の割り当て、PR の承認は人間�
 | `translate.provider` | `gemini` | 翻訳に使用する AI: `gemini`、`claude`、`openai`、`openrouter` |
 | `translate.model` | 空 | 特定のモデル。`openai` と `openrouter` の場合は必須です |
 | `translate.auto` | `false` | Linear Issue のリンクを貼り付けた際に自動的に翻訳します |
-| `rfc.publish` | `true` | RFC を Linear に投稿します |
-| `plan.autoSplit` | `true` | 大きな Issue を自動的にサブ Issue に分割します |
+| `rfc.publish` | `false` | レガシー。Linear 書き込みは無効。RFC は `.act-sdlc/rfc/` に残ります |
+| `plan.autoSplit` | `true` | 大きな Issue を `.act-sdlc/plans/` のローカルサブタスクに分割します |
 | `phases.lightLabels` | `Small Size` | 短い RFC を受け取る小さな Issue 用のラベル |
 | `phases.callGraph` | `true` | 完全な RFC においてコールグラフ（Call Graph）を必須とします |
 | `start.skills` | 空 | 各タスクで実行する追加のスキル (例: `code-review`) |

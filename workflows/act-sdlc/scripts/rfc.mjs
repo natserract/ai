@@ -1,21 +1,20 @@
 #!/usr/bin/env node
-// One RFC document per Linear issue. Drafts are OpenSpec changes in the workspace
-// (~/.act/openspec/changes/<id>/); `export` joins them into a single Markdown document that
-// /to-spec publishes as the issue's "RFC: <title>" document (or a person pastes by hand).
-// `parse` reads an RFC back (from Linear or a file) for /status and the next phases.
-// Linear holds the English RFC only. A translation into your default language stays local.
+// One RFC document per Linear issue key. Drafts are OpenSpec changes in the workspace
+// (.act-sdlc/openspec/changes/<id>/); `export` joins them into a single Markdown document
+// that lives at .act-sdlc/rfc/<KEY>.md (the canonical local copy). Linear is read-only.
+// A translation into your default language stays local beside the English RFC.
 //
-//   ~/.act/rfc/<KEY>.md          English, exactly what's in Linear
-//   ~/.act/rfc/<KEY>.<lang>.md   your translation (translate.language), never published
+//   .act-sdlc/rfc/<KEY>.md          English RFC (source of truth)
+//   .act-sdlc/rfc/<KEY>.<lang>.md   your translation (translate.language)
 //
 //   node rfc.mjs export <KEY> [--title "<issue title>"] [--url <issue url>] [--copy]
-//   node rfc.mjs sync <KEY> < rfc.md       store the RFC content read from Linear as the English copy
+//   node rfc.mjs sync <KEY> < rfc.md       store RFC content (e.g. read from Linear once) as the English copy
 //   node rfc.mjs translate <KEY> [--lang <code>] [--force]
 //   node rfc.mjs open <KEY> [--en] [--lang <code>] [--print]
 //   node rfc.mjs open-url <url>
 //   node rfc.mjs tasks <file|-> [--repo <name>|.] [--json]   ordered task list, done and open
-//   node rfc.mjs tick <task id> <file|->   patch that ticks one task in Linear's RFC content
-//   node rfc.mjs verify-patch <repo|.> <pass|fail> "<summary>" <file|->   patch recording a /verify result
+//   node rfc.mjs tick <task id> <file> [--apply]   patch (or apply) that ticks one task in the local RFC
+//   node rfc.mjs verify-patch <repo|.> <pass|fail> "<summary>" <file> [--apply]   record a /verify result
 //   node rfc.mjs parse <file|->            JSON summary of an RFC document
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -129,8 +128,8 @@ function parseTaskLine(line) {
   return { done: /^\s*[xX]\s*$/.test(box[1]), id: m[2] ?? null, repo: m[1] ?? m[3] ?? null, text: m[4].trim() };
 }
 
-// The exact patch that ticks task `id` in RFC content as Linear returns it (escaped brackets
-// and all), for save_document's { op: "replace", old_string, new_string }.
+// The exact patch that ticks task `id` in RFC content, for local file edits
+// ({ op: "replace", old_string, new_string }).
 export function tickPatch(raw, id) {
   const lines = raw.split("\n").filter((line) => parseTaskLine(unescape(line))?.id === id);
   if (lines.length === 0) throw new Error(`no task ${id} in the RFC`);
@@ -209,8 +208,27 @@ function parseVerification(md) {
   return { byRepo };
 }
 
-// The save_document patch that records one repo's verify result in RFC content as Linear
-// returns it: replace that repo's line, add a line to the section, or append the section.
+// Apply a tick or verification patch object to markdown text. Returns the new content.
+export function applyContentPatch(raw, patch) {
+  if (patch.op === "replace" || (!patch.op && patch.old_string != null)) {
+    if (patch.already) return raw;
+    if (!patch.old_string || raw.split(patch.old_string).length !== 2) {
+      throw new Error("patch old_string is missing or not unique in the RFC");
+    }
+    return raw.replace(patch.old_string, patch.new_string);
+  }
+  if (patch.op === "append") return `${raw.replace(/\s*$/, "")}${patch.text}`;
+  if (patch.op === "insert_after") {
+    if (!patch.anchor || raw.split(patch.anchor).length !== 2) {
+      throw new Error("patch anchor is missing or not unique in the RFC");
+    }
+    return raw.replace(patch.anchor, `${patch.anchor}${patch.text}`);
+  }
+  throw new Error(`unknown patch op "${patch.op}"`);
+}
+
+// A patch that records one repo's verify result in local RFC content:
+// replace that repo's line, add a line to the section, or append the section.
 export function verificationPatch(raw, { repo, passed, summary, date = new Date().toISOString().slice(0, 10) }) {
   const line = `- [${passed ? "x" : " "}] ${repo} · ${passed ? "passed" : "failed"} · ${date} · ${summary}`;
   const lines = raw.split("\n");
@@ -268,6 +286,7 @@ async function main() {
       print: { type: "boolean" },
       repo: { type: "string" },
       json: { type: "boolean" },
+      apply: { type: "boolean" },
     },
   });
   const [command, arg] = positionals;
@@ -282,7 +301,7 @@ async function main() {
     await writeFile(out, markdown);
     const copied = values.copy && copyToClipboard(markdown);
     console.log(`${out}${copied ? " (copied to clipboard)" : ""}`);
-    console.log(`/act-sdlc:to-spec publishes this as "${RFC_TITLE_PREFIX} ${values.title || change.id}" on ${key}; to do it by hand, paste it into a new issue document with that title.`);
+    console.log(`Local RFC ready as "${RFC_TITLE_PREFIX} ${values.title || change.id}" at ${out}.`);
   } else if (command === "sync") {
     if (!arg) throw new Error("usage: rfc.mjs sync <KEY> < rfc.md");
     let text = "";
@@ -312,7 +331,7 @@ async function main() {
     const language = values.en ? null : targetLanguage(values.lang);
     const file = rfcPath(key, language?.code);
     if (!existsSync(file)) {
-      throw new Error(`${file} doesn't exist yet. Run /act-sdlc:open ${key}, which fetches the RFC from Linear and translates it.`);
+      throw new Error(`${file} doesn't exist yet. Run /act-sdlc:to-spec ${key} (or /act-sdlc:open ${key} if a local English RFC already exists).`);
     }
     if (values.print) process.stdout.write(read(file));
     else {
@@ -326,19 +345,35 @@ async function main() {
   } else if (command === "verify-patch") {
     const [, repoArg, result, summary, source] = positionals;
     if (!repoArg || !["pass", "fail"].includes(result) || !summary || !source) {
-      throw new Error('usage: rfc.mjs verify-patch <repo|.> <pass|fail> "<summary>" <file|->');
+      throw new Error('usage: rfc.mjs verify-patch <repo|.> <pass|fail> "<summary>" <file> [--apply]');
     }
+    if (source === "-" && values.apply) throw new Error("--apply needs a file path, not stdin");
     let text = "";
     if (source === "-") for await (const chunk of process.stdin) text += chunk;
     else text = readFileSync(source, "utf8");
-    console.log(JSON.stringify(verificationPatch(text, { repo: resolveRepo(repoArg), passed: result === "pass", summary }), null, 2));
+    const patch = verificationPatch(text, { repo: resolveRepo(repoArg), passed: result === "pass", summary });
+    if (values.apply) {
+      const next = applyContentPatch(text, patch);
+      await writeFile(source, next.endsWith("\n") ? next : `${next}\n`);
+      console.log(JSON.stringify({ ...patch, applied: source }, null, 2));
+    } else {
+      console.log(JSON.stringify(patch, null, 2));
+    }
   } else if (command === "tick") {
     const [, id, source] = positionals;
-    if (!id || !source) throw new Error("usage: rfc.mjs tick <task id> <file|->");
+    if (!id || !source) throw new Error("usage: rfc.mjs tick <task id> <file> [--apply]");
+    if (source === "-" && values.apply) throw new Error("--apply needs a file path, not stdin");
     let text = "";
     if (source === "-") for await (const chunk of process.stdin) text += chunk;
     else text = readFileSync(source, "utf8");
-    console.log(JSON.stringify(tickPatch(text, id), null, 2));
+    const patch = tickPatch(text, id);
+    if (values.apply) {
+      const next = applyContentPatch(text, patch);
+      await writeFile(source, next.endsWith("\n") ? next : `${next}\n`);
+      console.log(JSON.stringify({ ...patch, applied: source }, null, 2));
+    } else {
+      console.log(JSON.stringify(patch, null, 2));
+    }
   } else if (command === "tasks") {
     if (!arg) throw new Error("usage: rfc.mjs tasks <file|-> [--repo <name>] [--json]");
     let text = "";

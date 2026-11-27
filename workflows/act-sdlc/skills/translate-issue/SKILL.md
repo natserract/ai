@@ -1,6 +1,6 @@
 ---
 name: translate-issue
-description: Translate a Linear issue (title, description, comments) into another language, Bahasa Indonesia by default, chosen by country code (id, in, my, jp, ...), and save it to ~/.act/issues/<KEY>.<code>.md in your workspace. Use for "translate ACT-130", "terjemahkan issue ini", a pasted linear.app issue URL with a translation request, or when the act-sdlc auto-translate hook asks for it.
+description: Translate a Linear issue (title, description, comments) into another language, Bahasa Indonesia by default, chosen by country code (id, in, my, jp, ...), and save it to .act-sdlc/issues/<KEY>.<code>.md in the repo workspace. Use for "translate ACT-130", "terjemahkan issue ini", a pasted linear.app issue URL with a translation request, or when the act-sdlc auto-translate hook asks for it.
 argument-hint: <ISSUE-KEY | linear issue URL> [--lang <code>] [--force] [--summary]
 allowed-tools: Bash(node:*) Read mcp__claude_ai_Linear__get_issue mcp__claude_ai_Linear__list_comments mcp__linear__get_issue mcp__linear__list_comments
 ---
@@ -55,10 +55,10 @@ updated_at: <issue updatedAt>
 SDLC_ISSUE_EOF
 ```
 
-The translator writes `~/.act/issues/<KEY>.<lang>.md` in your workspace, outside every repo, and prints the path. If the existing translation was made from exactly the same source text, it prints `current: <path>` and skips the API call. A new comment or an edit counts as a change.
+The translator writes `.act-sdlc/issues/<KEY>.<lang>.md` in the repo workspace and prints the path. If the existing translation was made from exactly the same source text, it prints `current: <path>` and skips the API call. A new comment or an edit counts as a change.
 
 If the script fails:
-- **Missing API key:** show its error and tell the user to run `/act-sdlc:setup`.
+- **Missing API key:** show its error and tell the user to run `/act-sdlc:init`.
 - **Unknown language code:** show its error and the output of `--list-languages`.
 - **Invalid config file:** show its error, which names the file.
 

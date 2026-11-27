@@ -1,20 +1,20 @@
 ---
 name: review
-description: Review a GitHub pull request, given a PR link or number, or the PRs linked to a Linear ticket. Checks correctness, conformance to the issue's RFC (scenarios, Call Graph, tasks), tests and quality, and security (the bundled OWASP-based method). Reports in chat, can post a comment-only review on the PR, and turns the findings you pick into new Linear issues. Never checks out or edits code. Use for /act-sdlc:review, "review this PR", "review ACT-95's PR", "security review PR #123", or reviewing a teammate's work.
+description: Review a GitHub pull request, given a PR link or number, or the PRs linked to a Linear ticket. Checks correctness, conformance to the issue's local RFC (scenarios, Call Graph, tasks), tests and quality, and security (the bundled OWASP-based method). Reports in chat, can post a comment-only review on the PR, and writes the findings you pick under .act-sdlc/review/. Never checks out or edits app code. Never writes to Linear. Use for /act-sdlc:review, "review this PR", "review ACT-95's PR", "security review PR #123", or reviewing a teammate's work.
 argument-hint: <PR URL | PR number | ISSUE-KEY | linear issue URL> [--deep] [--no-comment]
-allowed-tools: Bash Read Write Grep Glob Agent Skill mcp__claude_ai_Linear__get_issue mcp__claude_ai_Linear__get_document mcp__claude_ai_Linear__list_issues mcp__claude_ai_Linear__list_issue_labels mcp__claude_ai_Linear__save_issue mcp__linear__get_issue mcp__linear__get_document mcp__linear__list_issues mcp__linear__list_issue_labels mcp__linear__save_issue
+allowed-tools: Bash Read Write Grep Glob Agent Skill mcp__claude_ai_Linear__get_issue mcp__claude_ai_Linear__get_document mcp__claude_ai_Linear__list_issues mcp__linear__get_issue mcp__linear__get_document mcp__linear__list_issues
 ---
 
 # Review a pull request
 
 Arguments: `$ARGUMENTS`
 
-`/review` is the **reviewer's** view of a PR. It works from GitHub without checking anything out. The **author's** gate is `/act-sdlc:verify`, which runs on the local diff, proves findings with tests, and records results in the RFC. Both use the same security method.
+`/review` is the **reviewer's** view of a PR. It works from GitHub without checking anything out. The **author's** gate is `/act-sdlc:verify`, which runs on the local diff, proves findings with tests, and records results in the local RFC. Both use the same security method.
 
 Hard rules:
-- **Code and git:** read only. Never check out, fetch, switch, edit, commit, or push.
+- **Code and git:** read only. Never check out, fetch, switch, edit, commit, or push app code.
 - **GitHub:** write only a **comment** review and inline comments on the reviewed PR, and only when the user chooses to (step 5). Never approve or request changes; approving stays with people.
-- **Linear:** only **create new issues**, for the findings the user picks. Never edit existing issues, RFC documents, statuses, or comments.
+- **Linear:** never write. Findings the user picks are stored under `.act-sdlc/review/`.
 
 ## 1. Resolve the targets
 
@@ -27,14 +27,13 @@ gh pr diff <pr>
 
 Find Linear keys (`[A-Z]+-\d+`) in the PR's title, body, and branch name. Those are the linked issues.
 
-Many PRs don't mention their ticket even when the ticket links the PR. ACT-164, for example, links `archix_cms_backend#1023`, but the PR names no key. If no key is found, ask the user once which Linear ticket the PR belongs to, or whether it has none. Without a ticket:
-- RFC conformance is skipped, and the report says so;
-- new issues need a team, which step 7 asks for.
+Many PRs don't mention their ticket even when the ticket links the PR. If no key is found, ask the user once which Linear ticket the PR belongs to, or whether it has none. Without a ticket:
+- RFC conformance is skipped, and the report says so.
 
 **A Linear key or URL:** read the issue with `get_issue` (prefix `mcp__claude_ai_Linear__` or `mcp__linear__`), with `attachments`, `documents`, and `team`. Every attachment URL matching `github.com/<owner>/<repo>/pull/<n>` is a target. One ticket can have one PR per repo; review each.
 - **No linked PR:** stop. Say that `/review` needs a pull request; local, unpushed work is `/act-sdlc:verify`'s job.
 
-**For each linked issue,** read its `RFC:` document with `get_document`, if one exists. Save it to `/tmp/act-<KEY>-rfc.md` for `rfc.mjs`. If a PR is closed or merged, say so and still review it if the user asked.
+**For each linked issue,** prefer `.act-sdlc/rfc/<KEY>.md`. If missing and Linear has an `RFC:` document, you may seed once with `rfc.mjs sync <KEY>`. Use that file for `rfc.mjs tasks`. If a PR is closed or merged, say so and still review it if the user asked.
 
 ## 2. Gather context without a checkout
 
@@ -62,10 +61,10 @@ Keep only real problems. Don't pad the list with style nits.
 1. **Correctness.**
    - If the built-in `code-review` skill is available and the PR is in the current directory's repo, invoke it with the Skill tool on the PR number, **without** its option to post comments. This command does the posting in step 6.
    - Otherwise, review the diff yourself: logic errors, edge cases, error handling, and concurrency.
-2. **RFC conformance**, only when a linked issue has an RFC:
+2. **RFC conformance**, only when a linked issue has a local (or seeded) RFC:
    - **Scenarios:** each requirement scenario has a test in the PR or the repo. `skip_specs` RFCs skip this check.
    - **Call Graph:** the code matches it: names, failure handling per the node table, untrusted input parsed only at boundary nodes, and tests swapping dependencies as the **Tests:** line says.
-   - **Tasks:** `node "${CLAUDE_PLUGIN_ROOT}/scripts/rfc.mjs" tasks /tmp/act-<KEY>-rfc.md --repo <repo>` shows whether this repo's tasks are ticked. Open tasks are a finding only if the PR claims to finish them.
+   - **Tasks:** `node "${CLAUDE_PLUGIN_ROOT}/scripts/rfc.mjs" tasks <local-rfc> --repo <repo>` shows whether this repo's tasks are ticked. Open tasks are a finding only if the PR claims to finish them.
    - **Scope:** behavior the RFC didn't plan is a finding.
 3. **Tests and quality:**
    - missing or weak tests;
@@ -90,7 +89,7 @@ Keep only real problems. Don't pad the list with style nits.
 
 Ask a single question covering both outputs, and wait for the answer:
 - **PR comment:** post the review on the PR (the default), or skip. If `--no-comment` was passed, don't ask about this; it's skipped.
-- **Linear issues:** which findings to turn into issues: numbers (e.g. `1,3`), `high+`, `all`, or `none`.
+- **Local findings:** which findings to save under `.act-sdlc/review/`: numbers (e.g. `1,3`), `high+`, `all`, or `none`.
 
 ## 6. Post to the PR (if chosen)
 
@@ -108,43 +107,40 @@ Ask a single question covering both outputs, and wait for the answer:
    Findings outside the diff appear only in the body.
 3. If GitHub rejects an inline comment because the line isn't in the diff, move that finding into the body and post again once.
 
-## 7. Create the chosen Linear issues
+## 7. Save the chosen findings locally
 
-For each chosen finding:
+If the user picked none, skip this step.
 
-1. **Team:** the linked ticket's team. If there's no ticket, ask which team, once for all findings.
-2. **Duplicate check:** search with `list_issues` for open issues in that team with a near-identical title. If one exists, don't create another; list it in the report as already tracked.
-3. **Labels:** get the team's labels with `list_issue_labels` and use only ones that exist:
-   - `Bug` for defects, including security findings;
-   - `Improvement` for quality findings.
-4. **Create** with `save_issue`:
-   - `team`;
-   - `title`: the finding's short title, for example "IDOR on GET /grants/:id";
-   - `priority`: critical → 1 (Urgent), high → 2, medium → 3, low → 4;
-   - `labels`;
-   - `relatedTo`: the source ticket key, if there is one. Never `parentId`: a child would make the source ticket an umbrella;
-   - `description`, as Markdown:
-     ```markdown
-     Found by act-sdlc review of <PR url> (<file:line>) at <headRefOid short>.
+1. Ensure the workspace exists (`config.mjs init` if needed).
+2. Write under `.act-sdlc/review/<owner>-<repo>-<n>/`:
+   - `findings.md` — all chosen findings in one file;
+   - optionally `finding-<n>.md` per finding for large sets.
+3. Each finding entry:
 
-     **Severity:** <severity> · **Category:** <dimension>, <OWASP id if security> · <confirmed | unconfirmed>
+```markdown
+# <short title>
 
-     ## Problem
-     <why it matters, with the code path>
+Found by act-sdlc review of <PR url> (<file:line>) at <headRefOid short>.
+Source ticket: <KEY or none>
 
-     ## Suggested fix
-     <fix at the root cause>
+**Severity:** <severity> · **Category:** <dimension>, <OWASP id if security> · <confirmed | unconfirmed>
 
-     ## Acceptance criteria
-     - <testable outcome, e.g. "a request for another user's grant returns 404, covered by a test">
-     ```
-   - Don't set an assignee, status, cycle, or estimate.
-5. If a create fails, stop. Report what was created; don't retry blindly.
+## Problem
+<why it matters, with the code path>
+
+## Suggested fix
+<fix at the root cause>
+
+## Acceptance criteria
+- <testable outcome>
+```
+
+4. Never call Linear `save_issue`.
 
 ## 8. Final report
 
 - The PR review link, or "not posted" and why.
-- The issues created, with keys and links, and any that were already tracked.
+- The local paths written under `.act-sdlc/review/`.
 - **Next:**
-  - `/act-sdlc:plan <new key>` to triage the new issues;
+  - triage saved findings with `/act-sdlc:plan` only if you promote one into a tracked issue key yourself;
   - the PR author fixes the findings and runs `/act-sdlc:verify <KEY>` in the repo.

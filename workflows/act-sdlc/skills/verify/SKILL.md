@@ -1,8 +1,8 @@
 ---
 name: verify
-description: Testing phase. Verify one issue's change in the current repository against its RFC in Linear. Map every requirement scenario to a passing test, check the code against the Call Graph, run a code review, and run a security review (the bundled OWASP-based method, deep for sensitive areas, findings proven with exploit tests). Then record pass or fail for this repo in the RFC's Verification section. Needs no external security tool. Use for /act-sdlc:verify, "verify ACT-95", "is this ready to ship", "security review this issue", or when /act-sdlc:status says the next step is verify.
+description: Testing phase. Verify one issue's change in the current repository against its local RFC under .act-sdlc/rfc/. Map every requirement scenario to a passing test, check the code against the Call Graph, run a code review, and run a security review (the bundled OWASP-based method, deep for sensitive areas, findings proven with exploit tests). Then record pass or fail for this repo in the local RFC's Verification section. Never writes to Linear. Needs no external security tool. Use for /act-sdlc:verify, "verify ACT-95", "is this ready to ship", "security review this issue", or when /act-sdlc:status says the next step is verify.
 argument-hint: <ISSUE-KEY | linear issue URL> [--repo <name>] [--base <branch>] [--deep]
-allowed-tools: Bash Read Write Edit Glob Grep Agent Skill mcp__claude_ai_Linear__get_issue mcp__claude_ai_Linear__get_document mcp__claude_ai_Linear__list_issues mcp__claude_ai_Linear__save_document mcp__linear__get_issue mcp__linear__get_document mcp__linear__list_issues mcp__linear__save_document
+allowed-tools: Bash Read Write Edit Glob Grep Agent Skill mcp__claude_ai_Linear__get_issue mcp__claude_ai_Linear__get_document mcp__claude_ai_Linear__list_issues mcp__linear__get_issue mcp__linear__get_document mcp__linear__list_issues
 ---
 
 # Verify an issue's change in this repository
@@ -13,20 +13,19 @@ This is phase 5 (Testing) in `${CLAUDE_PLUGIN_ROOT}/docs/lifecycle.md`. Run it o
 
 Hard rules:
 - **Git belongs to the developer.** You may read git (diff, log, merge-base), but never switch branches, stage, commit, stash, push, or reset.
-- **Only one thing is written to Linear:** this repo's line in the RFC's `5. Verification` section, through the exact patch from `rfc.mjs verify-patch`. Never change any other text.
+- **Only one thing is written:** this repo's line in the local RFC's `5. Verification` section, through `rfc.mjs verify-patch … --apply`. Never write to Linear.
 - **Exploit tests run locally only**, against the repository's own test setup. Never run them against shared, staging, or production systems.
 - **Code changes stay small.** `/verify` may add tests: scenario tests that are missing, and exploit tests. It doesn't fix bugs or vulnerabilities unless the developer asks. It reports them.
 
 Shorthand: `RFC` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/rfc.mjs"`.
 
-## 1. Read the issue and its RFC
+## 1. Read the issue and its local RFC
 
 1. Resolve the key from the argument. A URL contains it in `/issue/<KEY>/`. Uppercase it.
-2. Read the issue with `get_issue` (prefix `mcp__claude_ai_Linear__` or `mcp__linear__`), and its sub-issues with `list_issues` and `parentId: <KEY>`.
-   - **Sub-issues exist:** it's an umbrella. Verify happens per sub-issue; point to `/act-sdlc:status <KEY>` and stop.
-3. Read the `RFC:` document with `get_document`, and keep its `id`. Save the content exactly as returned to `/tmp/act-<KEY>-rfc.md`, then run `RFC sync <KEY> < /tmp/act-<KEY>-rfc.md`.
-   - **No RFC:** stop and suggest `/act-sdlc:to-spec <KEY>`.
-4. Check this repo's tasks: `RFC tasks /tmp/act-<KEY>-rfc.md --repo <repo>`. `<repo>` is `.` unless `--repo` was passed.
+2. Optionally read the Linear issue (read-only). If `.act-sdlc/plans/<KEY>/` has subtask files, it's an umbrella; verify happens per subtask — point to `/act-sdlc:status <KEY>` and stop.
+3. Load `.act-sdlc/rfc/<KEY>.md`.
+   - **No local RFC:** if Linear has an `RFC:` document, you may seed once with `rfc.mjs sync <KEY>`. Otherwise stop and suggest `/act-sdlc:to-spec <KEY>`.
+4. Check this repo's tasks: `RFC tasks <local-rfc> --repo <repo>`. `<repo>` is `.` unless `--repo` was passed.
    - **Open tasks remain:** say which. Ask whether to verify anyway. A partial verify must fail unless the open tasks are human tasks that don't affect code.
    - **No tasks for this repo:** say so and ask whether this is the right repo.
 
@@ -82,19 +81,17 @@ Read `${CLAUDE_PLUGIN_ROOT}/docs/security-review.md` and follow it.
 
 A critical or high finding, confirmed or unconfirmed, **fails the repo**. Medium and low findings pass, and are listed in the report.
 
-## 7. Record the result in the RFC
+## 7. Record the result in the local RFC
 
 1. Decide the result: **pass** only if steps 3 to 6 found nothing that fails the repo.
 2. Write a one-line summary, at most about 120 characters, for example:
    - `scenarios 3/3 · call graph ok · security (deep): no high or critical, 1 medium`
    - `scenario "Concurrent requests" fails · security: IDOR on /grants/:id (high)`
-3. Get the patch:
+3. Apply the patch to the local RFC:
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/rfc.mjs" verify-patch <repo> <pass|fail> "<summary>" /tmp/act-<KEY>-rfc.md
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/rfc.mjs" verify-patch <repo> <pass|fail> "<summary>" <path-to-.act-sdlc/rfc/KEY.md> --apply
    ```
-   It returns one operation: `replace` (this repo's line exists), `insert_after` (add a line to the section), or `append` (create the section).
-4. Apply it with `save_document`, passing the RFC document `id` and `patch: [<that operation without the "line" field>]`. Never send `content`.
-5. Re-read the document and run `RFC sync <KEY>`.
+4. Never call Linear `save_document`.
 
 ## 8. Report
 
@@ -103,7 +100,7 @@ A critical or high finding, confirmed or unconfirmed, **fails the repo**. Medium
 - **Call Graph:** whether it matches; mismatches.
 - **Code review:** findings.
 - **Security:** each finding with severity, OWASP id, file:line, exploit test, and suggested root-cause fix; plus the checklist coverage, including what couldn't be assessed (A09 usually).
-- **Result:** pass or fail, and the line recorded in Linear.
+- **Result:** pass or fail, and the line recorded in the local RFC.
 - **Changes `/verify` made:** the test files added. They're uncommitted; git is up to the developer.
 - **Next:**
   - **Fail:** fix the findings, then run `/act-sdlc:verify <KEY>` again.
