@@ -1,0 +1,10 @@
+---
+name: team-conventions
+description: Konvensi tim (contoh). Hapus atau ubah sesuai kebutuhan.
+kind: findings
+triggers:
+  languages: [python]
+severity_floor: minor
+---
+- Semua akses database lewat repository layer, bukan query langsung di handler.
+- Nilai uang memakai Decimal, bukan float.

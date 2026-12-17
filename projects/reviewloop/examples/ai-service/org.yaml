@@ -1,0 +1,16 @@
+# Struktur organisasi. Dipakai untuk mengarahkan clarifying question dan menjelaskan dampak ke peran non-engineer.
+people: []
+#  - handle: andi
+#    name: Andi
+#    role: Engineering Lead
+#    team: payments
+#    github: andi-gh
+#    slack: U0123ABC
+#    language: id
+teams: []
+raci: []
+#  - capability: checkout
+#    responsible: andi
+#    accountable: sari        # mis. Head of Product
+#    consulted: [budi]
+#    informed: [marketing-lead]

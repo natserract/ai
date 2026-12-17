@@ -1,0 +1,7 @@
+# Harness review yang bisa dipelajari. Diubah hanya lewat lesson yang disetujui (reviewloop harness ...).
+version: 1
+global_rules: []
+skills: {}
+suppress: []
+budget: {}
+thresholds: {}

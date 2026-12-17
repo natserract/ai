@@ -1,0 +1,34 @@
+# ReviewLoop — konfigurasi workspace
+language: id               # bahasa laporan lokal & dashboard (id, en, jv, ...)
+comment_language: id       # bahasa GitHub comment; pakai "en" untuk tim lintas negara
+
+llm:
+  provider: gemini      # anthropic | gemini | openai | offline   (offline = heuristik saja, tanpa API key)
+  # model: ...             # kosong = default provider; wajib diisi untuk openai
+  # fast_model: ...        # model murah untuk ringkasan
+  # price_per_mtok: {input: 0.0, output: 0.0}   # isi agar biaya per PR terhitung
+
+# Satu workspace bisa mencakup banyak repo. Kosongkan untuk memakai folder ini sebagai satu-satunya repo.
+repos:
+  - name: whereness-ai-platform-service
+    path: .
+    github: actualinc/whereness-ai-platform-service
+
+sources:
+  slack:
+    enabled: false
+    channels: []           # allowlist, mis. ["payments", "eng-checkout"]
+  docs:
+    paths: [README.md, docs, adr]
+  mcp: []                  # server MCP untuk Jira/Linear/Notion, lihat README
+
+approval:
+  auto:                    # longgarkan hanya setelah acceptance rate stabil
+    summary_comment: false
+    inline_minor: false
+    inline_nit: false
+    author_question: false
+
+glossary:
+  public_base_url: ""      # mis. https://acme.github.io/glossary  (situs dari `reviewloop glossary build-site`)
+  site_title: Glossary

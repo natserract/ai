@@ -1,0 +1,12 @@
+capability: surface-masks
+requirements:
+  surface-masks-work-size-limit:
+    status: draft
+    confidence: 0.5
+    sources:
+    - actualinc/whereness-ai-platform-service#393
+    change: rl-pr-393
+    code_refs:
+    - sym:whereness-ai-platform-service:tests/test_surface_masks_job.py:test_work_size_caps_the_long_side
+    code_hash: 355035065c965ecd
+facts: []

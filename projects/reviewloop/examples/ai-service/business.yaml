@@ -1,0 +1,16 @@
+# Model bisnis. Dipakai untuk menghubungkan kode ke capability dan menilai dampak bisnis.
+product: ""
+description: ""
+customers: []
+revenue_flows: []
+compliance: []            # mis. [PCI DSS, UU PDP No. 27/2022]
+capabilities: []
+#  - id: checkout
+#    name: Checkout & pembayaran
+#    description: Alur bayar dari keranjang sampai konfirmasi
+#    critical: true
+#    revenue: sumber utama pendapatan
+#    journeys: [checkout dengan voucher, bayar dengan e-wallet]
+#    paths: ["app/checkout/*", "app/payments/*"]
+#    repos: [payments]
+#    endpoints: ["/api/checkout"]
