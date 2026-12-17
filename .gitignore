@@ -3,3 +3,5 @@ node_modules
 .DS_Store
 .sdlc
 .act-sdlc/
+.pytest_cache/
+__pycache__/

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Harness &amp; lessons</h1>
+<p class="muted">Harness review dipelajari lewat Propose–Probe–Compose di replay set. Lesson hanya berlaku setelah disetujui di approval queue.
+Jalankan <code>reviewloop replay run</code> lalu <code>reviewloop harness improve</code>.</p>
+<h2>Harness aktif</h2><pre>{{ h|pretty }}</pre>
+<h2>Lessons</h2>
+<table><tr><th>ID</th><th>Status</th><th>Isi</th><th>Metrik</th><th>Approver</th></tr>
+{% for l in lessons %}<tr><td class="small"><code>{{ l.id }}</code></td><td><span class="pill {{ 'ok' if l.status == 'adopted' else '' }}">{{ l.status }}</span></td>
+<td class="small">{{ l.title }}</td><td class="small">{{ l.metrics_before|pretty }} → {{ l.metrics_after|pretty }}</td><td>{{ l.approver }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">Belum ada lesson.</td></tr>{% endfor %}</table>
+<h2>Pola false positive</h2>
+<table><tr><th>Skill</th><th>Kategori</th><th>Path</th><th>Jumlah dismiss</th></tr>
+{% for p in fp %}<tr><td>{{ p.skill }}</td><td>{{ p.category }}</td><td><code>{{ p.path_glob }}</code></td><td>{{ p.count }}</td></tr>{% endfor %}</table>
+<h2>Riwayat replay</h2>
+<table><tr><th>Waktu</th><th>Label</th><th>Split</th><th>Metrik</th></tr>
+{% for r in runs %}{% set m = r.metrics|loads %}<tr><td class="small muted">{{ r.ts }}</td><td>{{ r.label }}</td><td>{{ r.split }}</td>
+<td class="small">recall {{ m.recall }} · precision {{ m.precision }} · retrieval {{ m.retrieval_recall }} · cases {{ m.cases }}</td></tr>{% endfor %}</table>
+{% endblock %}

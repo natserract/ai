@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Ringkasan</h1>
+<p class="muted">Scan terbaru, aksi yang menunggu, dan kesehatan loop belajar.</p>
+<div class="grid" style="margin:16px 0 24px">
+  <div class="card stat"><div class="v">{{ m.scans }}</div><div class="k">PR di-scan</div></div>
+  <div class="card stat"><div class="v">{{ pending_count }}</div><div class="k">menunggu approval</div></div>
+  <div class="card stat"><div class="v">{{ (m.acceptance_rate * 100)|round|int if m.acceptance_rate is not none else '–' }}{% if m.acceptance_rate is not none %}%{% endif %}</div><div class="k">acceptance rate (n={{ m.feedback_samples }})</div></div>
+  <div class="card stat"><div class="v">{{ m.latency_p50_s or '–' }}{% if m.latency_p50_s %} s{% endif %}</div><div class="k">latensi p50</div></div>
+  <div class="card stat"><div class="v">{{ m.spec_coverage_critical.covered }}/{{ m.spec_coverage_critical.total }}</div><div class="k">capability kritis dengan spec verified</div></div>
+</div>
+<h2>Scan terbaru</h2>
+<table>
+<tr><th>#</th><th>PR</th><th>Judul</th><th>Risiko</th><th>Status</th><th>Waktu</th></tr>
+{% for s in scans %}
+<tr><td><a href="/scan/{{ s.id }}">{{ s.id }}</a></td><td><code>{{ s.pr_key }}</code></td><td>{{ s.title or '' }}</td>
+<td class="risk-{{ s.risk }}">{{ s.risk or '' }}</td><td>{{ s.status }}</td><td class="muted small">{{ s.started_at }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Belum ada scan. Jalankan <code>reviewloop scan</code>.</td></tr>{% endfor %}
+</table>
+{% endblock %}

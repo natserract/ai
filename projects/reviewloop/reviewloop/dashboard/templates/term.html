@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block body %}
+<p><a href="/glossary">← Glossary</a></p>
+<div class="card">
+<h1>{{ t.term }}</h1>
+<p><span class="pill">{{ t.category }}</span><span class="pill">{{ t.level }}</span><span class="pill {{ 'ok' if t.status == 'verified' else '' }}">{{ t.status }}</span><span class="pill">{{ t.visibility }}</span>{% for c in t.cwe %}<span class="pill">{{ c }}</span>{% endfor %}</p>
+{% if t.aliases %}<p class="muted small">Juga disebut: {{ t.aliases|join(', ') }}</p>{% endif %}
+<div class="md">{{ t.body|md|safe }}</div>
+{% if t.definition_en %}<p class="muted"><em>EN:</em> {{ t.definition_en }}</p>{% endif %}
+{% if t.references %}<h3>Referensi</h3><ul>{% for r in t.references %}<li><a href="{{ r }}">{{ r }}</a></li>{% endfor %}</ul>{% endif %}
+{% if public_url %}<p class="small">Publik: <a href="{{ public_url }}">{{ public_url }}</a></p>{% endif %}
+<div class="row" style="margin-top:12px">
+<form method="post" action="/glossary/{{ t.slug }}/understood" class="inline"><input type="hidden" name="token" value="{{ csrf }}">
+<input type="hidden" name="value" value="{{ '0' if known else '1' }}"><button>{{ 'Tandai belum paham' if known else 'Sudah paham' }}</button></form>
+{% if t.status == 'verified' and t.visibility != 'public' %}
+<form method="post" action="/glossary/{{ t.slug }}/publish" class="inline"><input type="hidden" name="token" value="{{ csrf }}"><button>Ajukan publish ke situs publik</button></form>{% endif %}
+</div>
+{% if issues %}<p class="sev sev-major" style="margin-top:12px">Leak check: {{ issues|join('; ') }}</p>{% endif %}
+</div>
+{% endblock %}

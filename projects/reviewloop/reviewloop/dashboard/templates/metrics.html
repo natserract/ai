@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Metrik</h1>
+<p class="muted">Metrik keberhasilan dari RFC, dihitung dari database lokal (scan replay tidak dihitung).</p>
+<table>
+<tr><th>Metrik</th><th>Nilai</th></tr>
+<tr><td>Acceptance rate</td><td>{{ m.acceptance_rate if m.acceptance_rate is not none else '–' }} (n={{ m.feedback_samples }})</td></tr>
+<tr><td>False positive rate</td><td>{{ m.false_positive_rate if m.false_positive_rate is not none else '–' }}</td></tr>
+<tr><td>Tingkat jawaban pertanyaan</td><td>{{ m.question_answer_rate if m.question_answer_rate is not none else '–' }}</td></tr>
+<tr><td>Aksi tanpa approval</td><td>{{ m.actions_without_approval }}</td></tr>
+<tr><td>Coverage spec (capability kritis)</td><td>{{ m.spec_coverage_critical.covered }}/{{ m.spec_coverage_critical.total }}</td></tr>
+<tr><td>Recall replay</td><td>{{ m.replay.recall if m.replay else '–' }}</td></tr>
+<tr><td>Precision replay</td><td>{{ m.replay.precision if m.replay else '–' }}</td></tr>
+<tr><td>Retrieval recall</td><td>{{ m.replay.retrieval_recall if m.replay else '–' }}</td></tr>
+<tr><td>Latensi p50</td><td>{{ m.latency_p50_s or '–' }} s</td></tr>
+<tr><td>Biaya per PR</td><td>{{ m.cost_per_pr_usd if m.cost_per_pr_usd is not none else 'isi llm.price_per_mtok' }}</td></tr>
+<tr><td>Token per PR</td><td>{{ m.tokens_per_pr or '–' }}</td></tr>
+<tr><td>Glossary</td><td>{{ m.glossary.verified }}/{{ m.glossary.total }} verified, {{ m.glossary.public }} publik</td></tr>
+</table>
+<details style="margin-top:16px"><summary>JSON</summary><pre>{{ m|pretty }}</pre></details>
+{% endblock %}

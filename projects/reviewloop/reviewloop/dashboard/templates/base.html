@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}ReviewLoop{% endblock %}</title>
+<style>
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#1c1c1a;--muted:#6b6b66;--line:#e4e4df;--accent:#2f5d50;--accent-soft:#e6efe9;
+--blocker:#9f1239;--major:#c2410c;--minor:#b45309;--nit:#6b7280;--info:#1d4ed8}
+*{box-sizing:border-box}body{margin:0;font:14.5px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:20px;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header .brand{font-weight:700;letter-spacing:-.01em;color:var(--accent)}
+nav a{color:var(--muted);text-decoration:none;margin-right:14px;font-size:13.5px}nav a:hover,nav a.on{color:var(--ink)}
+.badge{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:11.5px;text-align:center}
+main{max-width:1180px;margin:0 auto;padding:24px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}h3{font-size:14.5px;margin:16px 0 6px}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat .v{font-size:22px;font-weight:650}.stat .k{color:var(--muted);font-size:12.5px}
+table{width:100%;border-collapse:collapse;background:var(--panel)}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+a{color:var(--accent)}code{background:#f0f0ec;padding:1px 4px;border-radius:4px;font-size:12.5px}
+pre{background:#f3f3ef;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px}
+.sev{font-weight:650;font-size:12px;text-transform:uppercase}.sev-blocker{color:var(--blocker)}.sev-major{color:var(--major)}
+.sev-minor{color:var(--minor)}.sev-nit{color:var(--nit)}.sev-info{color:var(--info)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted);margin-right:4px}
+.pill.strict{border-color:#f0c4c4;color:var(--blocker)}.pill.ok{border-color:#c7dccf;color:var(--accent);background:var(--accent-soft)}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;cursor:pointer;color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.danger{color:var(--blocker)}
+textarea,input[type=text]{font:inherit;width:100%;border:1px solid var(--line);border-radius:7px;padding:7px}
+textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:12.5px}
+form.inline{display:inline}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.risk-high{color:var(--blocker);font-weight:650}.risk-medium{color:var(--major);font-weight:650}.risk-low{color:var(--accent);font-weight:650}
+details summary{cursor:pointer;color:var(--muted)}
+#graph{height:460px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.md h1{font-size:20px}.md h2{border-bottom:1px solid var(--line);padding-bottom:4px}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header>
+  <span class="brand">ReviewLoop</span>
+  <nav>
+    <a href="/">Ringkasan</a><a href="/queue">Approval <span class="badge">{{ pending_count }}</span></a>
+    <a href="/activity">Aktivitas</a><a href="/questions">Pertanyaan</a><a href="/knowledge">Knowledge</a>
+    <a href="/glossary">Glossary</a><a href="/security">Security</a><a href="/harness">Harness</a><a href="/metrics">Metrik</a>
+  </nav>
+  <form method="post" action="/whoami" class="inline" style="margin-left:auto">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <span class="muted small">reviewer:</span>
+    <input type="text" name="name" value="{{ user }}" style="width:120px;padding:3px 6px">
+  </form>
+</header>
+<main>{% block body %}{% endblock %}</main>
+</body></html>

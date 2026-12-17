@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Glossary</h1>
+<p class="muted">Istilah yang muncul saat review. Tandai yang sudah dipahami agar tidak ditonjolkan lagi di laporan Anda.</p>
+<form class="row" method="get"><input type="text" name="q" value="{{ q }}" placeholder="cari istilah…" style="width:320px"><button>Cari</button></form>
+<table style="margin-top:12px"><tr><th>Istilah</th><th>Definisi</th><th>Status</th><th></th></tr>
+{% for t in terms %}<tr><td><a href="/glossary/{{ t.slug }}"><strong>{{ t.term }}</strong></a><div class="muted small">{{ t.category }} · {{ t.level }}</div></td>
+<td class="small">{{ t.definition }}</td>
+<td><span class="pill {{ 'ok' if t.status == 'verified' else '' }}">{{ t.status }}</span><span class="pill">{{ t.visibility }}</span></td>
+<td>{% if t.slug in known %}<span class="muted small">✓ paham</span>{% else %}
+<form method="post" action="/glossary/{{ t.slug }}/understood" class="inline"><input type="hidden" name="token" value="{{ csrf }}"><button>Sudah paham</button></form>{% endif %}</td></tr>{% endfor %}
+</table>
+{% endblock %}

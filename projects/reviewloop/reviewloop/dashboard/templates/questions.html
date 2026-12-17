@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Pertanyaan</h1>
+<p class="muted">Jawaban disimpan sebagai fakta terverifikasi pada capability terkait dan tidak akan ditanyakan lagi.</p>
+{% for q in rows %}<div class="card"><div class="row"><strong>{{ q.text }}</strong></div>
+<div class="muted small"><code>{{ q.pr_key }}</code> · → {{ q.recipient or 'author' }}{% if q.role %} ({{ q.role }}){% endif %} · capability {{ q.capability or '-' }} · {{ q.status }}</div>
+{% if q.answer %}<div style="margin-top:6px">Jawaban: {{ q.answer }}</div>{% else %}
+<form method="post" action="/questions/{{ q.id }}/answer" class="row" style="margin-top:8px"><input type="hidden" name="token" value="{{ csrf }}">
+<input type="text" name="answer" style="width:480px"><button>Simpan jawaban</button></form>{% endif %}</div>
+{% else %}<p class="muted">Belum ada pertanyaan.</p>{% endfor %}
+{% endblock %}

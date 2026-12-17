@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Security</h1>
+<p class="muted">Temuan keamanan, CVE dengan reachability, supply chain, dan status tool per scan.</p>
+<table><tr><th>Severity</th><th>Temuan</th><th>PR</th><th>Lokasi</th><th>Status</th></tr>
+{% for f in rows %}{% set fm = f.meta|loads %}<tr><td class="sev sev-{{ f.severity }}">{{ f.severity }}</td>
+<td><strong>{{ f.title }}</strong><div class="muted small">{{ f.category }}{% if fm.cwe %} · {{ fm.cwe }}{% endif %}{% if fm.epss is not none and fm.epss is defined %} · EPSS {{ fm.epss }}{% endif %}{% if fm.kev %} · KEV{% endif %}{% if fm.reachability %} · {{ 'di-import' if fm.reachability.imported else 'tidak di-import' }}{% endif %}</div></td>
+<td><a href="/scan/{{ f.scan_id }}"><code>{{ f.pr_key }}</code></a></td><td class="small"><code>{{ f.path }}{% if f.line %}:{{ f.line }}{% endif %}</code></td><td class="small">{{ f.status }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">Belum ada temuan keamanan.</td></tr>{% endfor %}</table>
+<h2>Status per scan</h2>
+<table><tr><th>Scan</th><th>Dependency berubah</th><th>OSV</th><th>Tool</th></tr>
+{% for s in scans %}{% set sec = (s.meta|loads).get('security') or {} %}<tr><td><a href="/scan/{{ s.id }}"><code>{{ s.pr_key }}</code></a></td>
+<td class="small">{{ (sec.changed_dependencies or [])|join(', ') }}</td>
+<td class="small">{% set d = sec.dependencies or {} %}{% if d.unavailable %}<span class="sev sev-minor">tidak tersedia</span>{% elif d.checked %}{{ d.checked }} dicek, {{ d.vulnerable }} rentan{% endif %}</td>
+<td class="small">{% for k, v in (sec.tools or {}).items() %}{{ k }}: {{ v }}<br>{% endfor %}</td></tr>{% endfor %}</table>
+{% endblock %}

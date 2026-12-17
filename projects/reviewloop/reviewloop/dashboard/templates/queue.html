@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Approval queue</h1>
+<p class="muted">Tidak ada yang keluar dari mesin ini tanpa persetujuan. Edit teks sebelum menyetujui bila perlu — editan dicatat sebagai sinyal belajar.</p>
+{% for a in actions %}
+<div class="card">
+  <div class="row">
+    <strong>#{{ a.id }} · {{ a.kind }}</strong>
+    <span class="pill {{ 'strict' if a.tier == 'strict' else '' }}">{{ a.tier }}</span>
+    {% if a.pr_key %}<a href="/scan/{{ a.scan_id }}"><code>{{ a.pr_key }}</code></a>{% endif %}
+    {% if a.payload.severity %}<span class="sev sev-{{ a.payload.severity }}">{{ a.payload.severity }}</span>{% endif %}
+    {% if a.payload.recipient %}<span class="muted small">→ {{ a.payload.recipient }}{% if a.payload.role %} ({{ a.payload.role }}){% endif %}</span>{% endif %}
+  </div>
+  {% if a.payload.path %}<div class="muted small" style="margin-top:4px"><code>{{ a.payload.path }}:{{ a.payload.line }}</code></div>{% endif %}
+  <form method="post" action="/queue/{{ a.id }}/approve" style="margin-top:10px">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    {% if a.payload.body is defined %}<textarea name="body">{{ a.payload.body }}</textarea>
+    {% elif a.payload.text is defined %}<textarea name="body" style="min-height:70px">{{ a.payload.text }}</textarea>
+    {% else %}<pre>{{ a.payload|pretty }}</pre>{% endif %}
+    <div style="margin-top:8px"><button class="primary">Setujui{% if a.kind in ('summary_comment','inline_comment','question') %} &amp; kirim{% endif %}</button></div>
+  </form>
+  <form method="post" action="/queue/{{ a.id }}/reject" class="row" style="margin-top:8px">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <input type="text" name="reason" placeholder="alasan menolak (dipakai untuk belajar)" style="width:320px">
+    <button class="danger">Tolak</button>
+  </form>
+</div>
+{% else %}<p class="muted">Tidak ada aksi yang menunggu.</p>{% endfor %}
+{% endblock %}

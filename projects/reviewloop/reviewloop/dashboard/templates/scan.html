@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3/dist/cytoscape.min.js"></script>
+{% endblock %}
+{% block body %}
+<h1>{{ s.title or s.pr_key }}</h1>
+<p class="muted"><code>{{ s.pr_key }}</code> · risiko <span class="risk-{{ s.risk }}">{{ s.risk }}</span> · {{ s.duration_s }} s ·
+tokens {{ s.tokens_in }}/{{ s.tokens_out }}{% if s.cost_usd is not none %} · ${{ s.cost_usd }}{% endif %}
+{% if meta.url %} · <a href="{{ meta.url }}">PR</a>{% endif %}</p>
+
+<h2>Graph dampak</h2>
+<div id="graph"></div>
+<p class="muted small">Kuning = berubah, merah = consumer di repo lain, biru = endpoint/topic/tabel. Klik node untuk detail.</p>
+<div id="node-info" class="small"></div>
+
+<h2>Temuan</h2>
+<table><tr><th>Severity</th><th>Temuan</th><th>Lokasi</th><th>Status</th><th>Feedback</th></tr>
+{% for f in findings %}
+<tr><td class="sev sev-{{ f.severity }}">{{ f.severity }}</td>
+<td><strong>{{ f.title }}</strong><div class="muted small">{{ f.category }} · conf {{ '%.2f'|format(f.confidence or 0) }} · {{ f.skill }}
+{% set fm = f.meta|loads %}{% if fm.calibration %} · {{ fm.calibration }}{% endif %}{% if fm.suppressed_by %} · {{ fm.suppressed_by }}{% endif %}{% if fm.dropped_reason %} · {{ fm.dropped_reason }}{% endif %}</div>
+{% if f.why %}<div class="small">{{ f.why }}</div>{% endif %}</td>
+<td class="small"><code>{{ f.path }}{% if f.line %}:{{ f.line }}{% endif %}</code></td>
+<td class="small">{{ f.status }}{% if f.visibility != 'publish' %}<br><span class="muted">{{ f.visibility }}</span>{% endif %}</td>
+<td><form method="post" action="/finding/{{ f.id }}/feedback" class="row">
+<input type="hidden" name="token" value="{{ csrf }}">
+<button name="reaction" value="accepted">✓ benar</button>
+<input type="text" name="reason" placeholder="alasan" style="width:110px">
+<button name="reaction" value="dismissed" class="danger">✗ salah</button></form></td></tr>
+{% endfor %}
+</table>
+
+{% if questions %}<h2>Pertanyaan klarifikasi</h2>
+{% for q in questions %}<div class="card"><strong>{{ q.text }}</strong>
+<div class="muted small">→ {{ q.recipient or 'author' }} · {{ q.status }}{% if q.answer %} · jawaban: {{ q.answer }}{% endif %}</div>
+{% if q.status != 'answered' %}<form method="post" action="/questions/{{ q.id }}/answer" class="row" style="margin-top:8px">
+<input type="hidden" name="token" value="{{ csrf }}"><input type="text" name="answer" placeholder="jawaban (menjadi fakta terverifikasi)" style="width:420px"><button>Simpan</button></form>{% endif %}
+</div>{% endfor %}{% endif %}
+
+<h2>Aksi</h2>
+<table><tr><th>#</th><th>Jenis</th><th>Tier</th><th>Status</th><th>Hasil</th></tr>
+{% for a in actions %}<tr><td>{{ a.id }}</td><td>{{ a.kind }}</td><td>{{ a.tier }}</td><td>{{ a.status }}{% if a.approver %} ({{ a.approver }}){% endif %}</td><td class="small muted">{{ a.result or '' }}</td></tr>{% endfor %}
+</table>
+
+<h2>Laporan lengkap</h2>
+<div class="card md" id="report"></div>
+<details><summary>Skill &amp; konteks</summary><pre>{{ {'skills': meta.skills, 'budget': meta.budget, 'usage': meta.usage_by_task, 'warnings': meta.warnings, 'dropped_context_items': meta.context_dropped}|pretty }}</pre></details>
+<script>
+const md = {{ report|tojson }};
+const box = document.getElementById('report');
+if (window.marked) {
+  const r = new marked.Renderer(); const code = r.code.bind(r);
+  r.code = (tok) => tok.lang === 'mermaid' ? '<pre class="mermaid">' + tok.text + '</pre>' : code(tok);
+  box.innerHTML = marked.parse(md, {renderer: r});
+  if (window.mermaid) { mermaid.initialize({startOnLoad:false}); mermaid.run(); }
+} else { box.innerText = md; }
+const els = {{ graph|tojson }};
+if (window.cytoscape && els.length) {
+  const cy = cytoscape({container: document.getElementById('graph'), elements: els, layout: {name: 'cose', animate: false},
+    style: [
+      {selector: 'node', style: {'label': 'data(label)', 'font-size': 10, 'background-color': '#9aa59f', 'text-wrap': 'wrap', 'text-max-width': 120}},
+      {selector: 'node[type="changed"]', style: {'background-color': '#e0a800', 'border-width': 2, 'border-color': '#8a6400'}},
+      {selector: 'node[type="cross"]', style: {'background-color': '#c0392b'}},
+      {selector: 'node[type="resource"]', style: {'shape': 'round-rectangle', 'background-color': '#7fb3d5'}},
+      {selector: 'edge', style: {'width': 1, 'line-color': '#c8c8c0', 'target-arrow-shape': 'triangle', 'target-arrow-color': '#c8c8c0', 'curve-style': 'bezier', 'label': 'data(label)', 'font-size': 8, 'color': '#888'}}]});
+  cy.on('tap', 'node', e => { const d = e.target.data(); document.getElementById('node-info').innerHTML =
+    '<code>' + (d.repo || '') + '/' + (d.path || '') + '</code> — ' + d.label + (d.hops ? ' (hop ' + d.hops + ')' : ''); });
+} else { document.getElementById('graph').innerHTML = '<p class="muted" style="padding:16px">Graph tidak tersedia (offline / tidak ada dampak).</p>'; }
+</script>
+{% endblock %}

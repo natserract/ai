@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Knowledge</h1>
+<p class="muted">Spec OpenSpec + status loop belajar, change yang menunggu, model bisnis dan org, dossier fitur.</p>
+<h2>Repo terindeks</h2>
+<table><tr><th>Repo</th><th>Path</th><th>SHA</th><th>Diindeks</th></tr>
+{% for r in repos %}<tr><td>{{ r.name }}</td><td class="small"><code>{{ r.path }}</code></td><td class="small"><code>{{ (r.last_sha or '')[:10] }}</code></td><td class="small muted">{{ r.indexed_at }}</td></tr>{% endfor %}</table>
+<h2>Spec</h2>
+{% for item in specs %}<div class="card"><strong>{{ item.spec.capability }}</strong>
+<ul>{% for r in item.spec.requirements %}{% set st = item.meta.requirements.get(r.slug, {}).get('status', 'draft') %}
+<li><span class="pill {{ 'ok' if st == 'verified' else ('strict' if st == 'needs-review' else '') }}">{{ st }}</span> {{ r.name }}</li>{% endfor %}</ul></div>
+{% else %}<p class="muted">Belum ada spec di <code>openspec/specs/</code>.</p>{% endfor %}
+<h2>Change menunggu archive</h2>
+<ul>{% for c in changes %}<li><a href="/change/{{ c.id }}">{{ c.id }}</a> — {% for d in c.deltas %}{{ d.capability }} (+{{ d.added|length }} ~{{ d.modified|length }} −{{ d.removed|length }}) {% endfor %}</li>
+{% else %}<li class="muted">Tidak ada.</li>{% endfor %}</ul>
+<h2>Fakta terverifikasi &amp; status requirement</h2>
+{% for cap, meta in metas.items() %}<div class="card"><strong>{{ cap }}</strong>
+<ul>{% for f in meta.facts %}<li>{{ f.text }} <span class="muted small">({{ f.source }}, {{ f.verified_by }})</span></li>{% endfor %}
+{% for slug, r in meta.requirements.items() %}<li><span class="pill">{{ r.status }}</span> {{ slug }} <span class="muted small">conf {{ r.confidence }}{% if r.change %} · change {{ r.change }}{% endif %}</span></li>{% endfor %}</ul></div>{% endfor %}
+<h2>Capability bisnis</h2>
+<table><tr><th>ID</th><th>Nama</th><th>Kritis</th><th>Journeys</th><th>Dossier</th></tr>
+{% for c in business.capabilities %}<tr><td>{{ c.id }}</td><td>{{ c.name }}</td><td>{{ '⚠️' if c.critical else '' }}</td><td class="small">{{ c.journeys|join(', ') }}</td>
+<td>{% if c.id in dossiers %}<a href="/dossier/{{ c.id }}">buka</a>{% endif %}</td></tr>{% endfor %}</table>
+<h2>Organisasi</h2>
+<table><tr><th>Orang</th><th>Peran</th><th>Tim</th><th>GitHub</th></tr>
+{% for p in org.people %}<tr><td>{{ p.name or p.handle }}</td><td>{{ p.role }}</td><td>{{ p.team }}</td><td>{{ p.github }}</td></tr>{% endfor %}</table>
+{% endblock %}

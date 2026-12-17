@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Aktivitas</h1>
+<p class="muted">Semua aksi agen dan keputusan manusia (audit log append-only).</p>
+<table><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Target</th><th>Detail</th></tr>
+{% for r in rows %}<tr><td class="muted small">{{ r.ts }}</td><td>{{ r.actor }}</td><td><code>{{ r.action }}</code></td>
+<td class="small">{{ r.target }}</td><td class="small muted">{{ r.detail[:160] }}</td></tr>{% endfor %}
+</table>
+{% endblock %}
