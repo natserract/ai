@@ -1,0 +1,97 @@
+{
+ "key": "actualinc/whereness-ai-platform-service#393",
+ "risk": "low",
+ "tldr": "PR ini menurunkan batas dimensi sisi terpanjang (`MAX_SIDE`) pada pemrosesan *surface masks* dari 2.048 piksel menjadi 1.024 piksel, disertai pembaruan unit test terkait. Perubahan ini dilakukan untuk mempercepat waktu komputasi segmentasi permukaan ruangan (dinding, lantai, plafon) saat penempatan material pertama kali, mengingat model pendukung (SAM dan MoGe) tidak memproses resolusi di atas 1.024 piksel. Dampaknya berfokus pada alur *job task* segmentasi dan *surface mask generation*, dengan efek samping minor berupa penurunan ketajaman batas objek kecil pada foto besar (misalnya radiator atau soket dapat terdeteksi sebagai bagian dari dinding). Tingkat risiko tergolong **rendah** (*low risk*) karena tidak mengubah kontrak API maupun ukuran akhir keluaran gambar.",
+ "impact": {
+  "changed": [
+   "app/services/surface_masks/service.py",
+   "test_work_size_caps_the_long_side"
+  ],
+  "removed": [],
+  "affected": [
+   {
+    "name": "app/jobs/job_tasks/surface_masks.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "app/jobs/job_tasks/surface_masks.py",
+    "hops": 1,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "tests/test_surface_masks_job.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "tests/test_surface_masks_job.py",
+    "hops": 1,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "app/jobs/job_tasks/__init__.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "app/jobs/job_tasks/__init__.py",
+    "hops": 2,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "app/jobs/tasks.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "app/jobs/tasks.py",
+    "hops": 3,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "tests/staging_fakes.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "tests/staging_fakes.py",
+    "hops": 3,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "tests/surface_mask_fakes.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "tests/surface_mask_fakes.py",
+    "hops": 3,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "tests/test_archix_cad_api.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "tests/test_archix_cad_api.py",
+    "hops": 3,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "tests/test_image_export.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "tests/test_image_export.py",
+    "hops": 3,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "tests/test_room_reconstruction_geometry.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "tests/test_room_reconstruction_geometry.py",
+    "hops": 3,
+    "via": "IMPORTS"
+   },
+   {
+    "name": "tests/test_room_segmentation_job.py",
+    "repo": "whereness-ai-platform-service",
+    "path": "tests/test_room_segmentation_job.py",
+    "hops": 3,
+    "via": "IMPORTS"
+   }
+  ],
+  "resources": {
+   "endpoint": [],
+   "topic": [],
+   "table": [],
+   "flag": []
+  },
+  "capabilities": [],
+  "owners": [],
+  "repos": [
+   "whereness-ai-platform-service"
+  ]
+ },
+ "findings": [],
+ "questions": []
+}
